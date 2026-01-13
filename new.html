@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Academic Progress Tracker - Pro Edition</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Tailwind Config for Dark Mode -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            900: '#0c4a6e',
+                        },
+                        danger: {
+                            50: '#fef2f2',
+                            100: '#fee2e2',
+                            500: '#ef4444',
+                            600: '#dc2626',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Utilities & Fonts */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+        
+        body { font-family: 'Inter', sans-serif; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .dark ::-webkit-scrollbar-thumb { background: #334155; }
+        .dark ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Animations */
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        
+        .animate-fade-in { animation: fadeIn 0.4s ease-out; }
+        .animate-slide-up { animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-300 selection:bg-brand-500 selection:text-white">
+
+    <!-- App Root -->
+    <div id="app" class="flex h-screen overflow-hidden">
+        <!-- Sidebar -->
+        <aside id="sidebar" class="hidden md:flex flex-col w-72 h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transition-colors duration-300 z-20"></aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 flex flex-col h-full overflow-hidden relative">
+            <!-- Mobile Header -->
+            <header class="md:hidden flex items-center justify-between p-4 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 z-30">
+                <div class="flex items-center gap-2 font-bold text-xl text-brand-600 dark:text-brand-500">
+                    <i data-lucide="graduation-cap"></i> EduTrack
+                </div>
+                <button id="mobile-menu-btn" onclick="toggleMobileSidebar()" class="p-2 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                    <i data-lucide="menu"></i>
+                </button>
+            </header>
+
+            <!-- Scrollable Content -->
+            <div id="content" class="flex-1 overflow-y-auto p-4 md:p-8 space-y-8 scroll-smooth">
+                <!-- Dynamic Content Loaded Here -->
+            </div>
+        </main>
+    </div>
+
+    <!-- Mobile Sidebar Overlay -->
+    <div id="mobile-sidebar-overlay" onclick="toggleMobileSidebar()" class="hidden md:hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm transition-opacity"></div>
+    <div id="mobile-sidebar" class="fixed inset-y-0 left-0 z-50 w-64 bg-white dark:bg-slate-900 transform -translate-x-full transition-transform duration-300 md:hidden shadow-2xl"></div>
+
+    <!-- Modals -->
+    <div id="modal-overlay" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in">
+        <div id="modal-content" class="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col animate-slide-up ring-1 ring-white/10"></div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast-container" class="fixed bottom-6 left-1/2 transform -translate-x-1/2 flex flex-col gap-2 z-[70] pointer-events-none"></div>
+
+    <script>
+        /**
+         * ------------------------------------------------------------------
+         * CONFIGURATION & CONSTANTS
+         * ------------------------------------------------------------------
+         */
+        
+        const SUBJECTS = {
+            MATHS: { id: 'maths', name: 'Mathematics', short: 'Math', color: 'bg-blue-500', text: 'text-blue-500', bgSoft: 'bg-blue-50 dark:bg-blue-900/20', icon: 'calculator' },
+            SCIENCE: { id: 'science', name: 'Science', short: 'Sci', color: 'bg-emerald-500', text: 'text-emerald-500', bgSoft: 'bg-emerald-50 dark:bg-emerald-900/20', icon: 'flask-conical' },
+            GUJARATI: { id: 'gujarati', name: 'Gujarati', short: 'Guj', color: 'bg-orange-500', text: 'text-orange-500', bgSoft: 'bg-orange-50 dark:bg-orange-900/20', icon: 'scroll-text' },
+            ENGLISH: { id: 'english', name: 'English', short: 'Eng', color: 'bg-rose-500', text: 'text-rose-500', bgSoft: 'bg-rose-50 dark:bg-rose-900/20', icon: 'languages' },
+            SANSKRIT: { id: 'sanskrit', name: 'Sanskrit', short: 'San', color: 'bg-violet-500', text: 'text-violet-500', bgSoft: 'bg-violet-50 dark:bg-violet-900/20', icon: 'book-open' },
+            SOCIAL_SCIENCE: { id: 'social_science', name: 'Social Science', short: 'S.S.', color: 'bg-yellow-500', text: 'text-yellow-500', bgSoft: 'bg-yellow-50 dark:bg-yellow-900/20', icon: 'globe' },
+        };
+
+        const CATEGORIES = ['Homework', 'Classwork', 'Self Study', 'Test/Exam', 'Project', 'Revision', 'Reading'];
+
+        const EXAM_SCHEDULE = [
+            { id: 'exam_2', name: "Second Exam", start: "2026-01-16", end: "2026-01-30", type: "major" },
+            { id: 'exam_final', name: "Final Exam", start: "2026-02-26", end: "2026-03-17", type: "critical" }
+        ];
+
+        const BADGES = [
+            { id: 'first_step', name: 'First Step', desc: 'Log your first session', icon: 'check-circle', condition: (logs) => logs.length >= 1 },
+            { id: 'streak_3', name: 'Consistency', desc: 'Achieve a 3-day streak', icon: 'flame', condition: (logs) => calculateStreak(logs) >= 3 },
+            { id: 'streak_7', name: 'Unstoppable', desc: 'Achieve a 7-day streak', icon: 'zap', condition: (logs) => calculateStreak(logs) >= 7 },
+            { id: 'scholar_10', name: 'Scholar', desc: 'Study for 10 hours total', icon: 'book-open', condition: (logs) => logs.reduce((a,b)=>a+parseInt(b.duration),0) >= 600 },
+            { id: 'scholar_50', name: 'Master Scholar', desc: 'Study for 50 hours total', icon: 'graduation-cap', condition: (logs) => logs.reduce((a,b)=>a+parseInt(b.duration),0) >= 3000 },
+            { id: 'math_whiz', name: 'Math Whiz', desc: '5 Math sessions', icon: 'calculator', condition: (logs) => logs.filter(l => l.subjectId === 'maths').length >= 5 },
+            { id: 'night_owl', name: 'Night Owl', desc: 'Study after 10 PM', icon: 'moon', condition: (logs) => logs.some(l => { const d = new Date(l.createdAt || l.date); return d.getHours() >= 22; }) }
+        ];
+
+        /**
+         * ------------------------------------------------------------------
+         * CORE UTILITIES
+         * ------------------------------------------------------------------
+         */
+        const Utils = {
+            generateId: () => Math.random().toString(36).substr(2, 9) + Date.now().toString(36),
+            
+            formatDate: (dateString, options = { year: 'numeric', month: 'short', day: 'numeric' }) => {
+                if(!dateString) return 'N/A';
+                return new Date(dateString).toLocaleDateString(undefined, options);
+            },
+
+            formatDuration: (minutes) => {
+                const h = Math.floor(minutes / 60);
+                const m = minutes % 60;
+                if (h === 0) return `${m}m`;
+                return `${h}h ${m}m`;
+            },
+
+            getDaysDiff: (date1, date2) => {
+                const oneDay = 24 * 60 * 60 * 1000;
+                return Math.round((date2 - date1) / oneDay);
+            },
+
+            isDateInRange: (dateStr, startStr, endStr) => {
+                const d = new Date(dateStr).setHours(0,0,0,0);
+                const s = new Date(startStr).setHours(0,0,0,0);
+                const e = new Date(endStr).setHours(0,0,0,0);
+                return d >= s && d <= e;
+            },
+
+            getGreeting: () => {
+                const hour = new Date().getHours();
+                if (hour < 12) return 'Good Morning';
+                if (hour < 18) return 'Good Afternoon';
+                return 'Good Evening';
+            },
+
+            safeParse: (str, fallback) => {
+                try { return JSON.parse(str) || fallback; }
+                catch (e) { return fallback; }
+            }
+        };
+
+        /**
+         * ------------------------------------------------------------------
+         * STATE MANAGEMENT
+         * ------------------------------------------------------------------
+         */
+        const initialState = {
+            user: { name: 'Student', standard: '10th', joinedDate: new Date().toISOString() },
+            logs: [],
+            theme: 'light',
+            view: 'dashboard',
+            selectedSubject: null,
+            calendar: { offset: 0, view: 'month' },
+            dailyQuote: null
+        };
+
+        class Store {
+            constructor(reducer, initialState) {
+                this.reducer = reducer;
+                this.state = initialState;
+                this.listeners = [];
+            }
+            getState() { return this.state; }
+            dispatch(action) {
+                this.state = this.reducer(this.state, action);
+                this.listeners.forEach(listener => listener(this.state));
+                this.persist();
+            }
+            subscribe(listener) {
+                this.listeners.push(listener);
+                return () => { this.listeners = this.listeners.filter(l => l !== listener); };
+            }
+            persist() { localStorage.setItem('edu_track_pro_v3', JSON.stringify(this.state)); }
+            load() {
+                const saved = localStorage.getItem('edu_track_pro_v3');
+                if (saved) this.state = { ...this.state, ...Utils.safeParse(saved, {}) };
+            }
+        }
+
+        const rootReducer = (state, action) => {
+            switch (action.type) {
+                case 'ADD_LOG': return { ...state, logs: [action.payload, ...state.logs] };
+                case 'DELETE_LOG': return { ...state, logs: state.logs.filter(log => log.id !== action.payload) };
+                case 'UPDATE_USER': return { ...state, user: { ...state.user, ...action.payload } };
+                case 'SET_THEME': return { ...state, theme: action.payload };
+                case 'SET_VIEW': return { ...state, view: action.payload.view, selectedSubject: action.payload.subjectId || null, calendar: { ...state.calendar, offset: 0 } };
+                case 'CALENDAR_NAVIGATE': return { ...state, calendar: { ...state.calendar, offset: state.calendar.offset + action.payload } };
+                case 'IMPORT_DATA': return { ...state, ...action.payload };
+                case 'RESET_DATA': return { ...initialState, theme: state.theme };
+                case 'SET_QUOTE': return { ...state, dailyQuote: action.payload };
+                default: return state;
+            }
+        };
+
+        const store = new Store(rootReducer, initialState);
+        store.load();
+
+        /**
+         * ------------------------------------------------------------------
+         * COMPONENT RENDERERS
+         * ------------------------------------------------------------------
+         */
+
+        const renderSidebar = () => {
+            const state = store.getState();
+            const sidebar = document.getElementById('sidebar');
+            const mobileSidebar = document.getElementById('mobile-sidebar');
+            
+            const navItems = [
+                { id: 'dashboard', label: 'Dashboard', icon: 'layout-dashboard', view: 'dashboard' },
+                { id: 'calendar', label: 'Calendar', icon: 'calendar-days', view: 'calendar' },
+                { id: 'analytics', label: 'Analytics', icon: 'bar-chart-3', view: 'analytics' },
+                { id: 'achievements', label: 'Achievements', icon: 'trophy', view: 'achievements' },
+            ];
+
+            const subjectsHtml = Object.values(SUBJECTS).map(sub => `
+                <button onclick="navigate('subject', '${sub.id}')" 
+                    class="group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 w-full text-left
+                    ${state.view === 'subject' && state.selectedSubject === sub.id 
+                        ? `bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white` 
+                        : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'}">
+                    <span class="p-1.5 rounded-lg ${sub.color} bg-opacity-10 ${sub.text} group-hover:bg-opacity-20 transition-colors">
+                        <i data-lucide="${sub.icon}" width="16" height="16"></i>
+                    </span>
+                    ${sub.name}
+                </button>
+            `).join('');
+
+            const content = `
+                <div class="p-6 pb-2">
+                    <div class="flex items-center gap-3 text-brand-600 dark:text-brand-500 font-bold text-2xl tracking-tight">
+                        <div class="p-2 bg-brand-50 dark:bg-brand-900/30 rounded-xl">
+                            <i data-lucide="graduation-cap" class="w-6 h-6"></i>
+                        </div>
+                        <span>EduTrack</span>
+                    </div>
+                    <!-- Real-time Clock Widget -->
+                    <div class="mt-6 mb-2">
+                        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-1">Current Time</div>
+                        <div id="sidebar-clock" class="text-3xl font-black text-slate-900 dark:text-white font-mono tracking-tight leading-none mt-1">
+                            --:--
+                        </div>
+                        <div id="sidebar-date" class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1">
+                            Loading...
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex-1 overflow-y-auto px-4 py-2 space-y-6 scrollbar-hide">
+                    <nav class="space-y-1">
+                        <div class="px-2 mb-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Overview</div>
+                        ${navItems.map(item => `
+                            <button onclick="navigate('${item.view}')"
+                                class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200
+                                ${state.view === item.view 
+                                    ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/20 dark:text-brand-300 shadow-sm' 
+                                    : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'}">
+                                <i data-lucide="${item.icon}" width="18"></i>
+                                ${item.label}
+                            </button>
+                        `).join('')}
+                    </nav>
+
+                    <nav class="space-y-1">
+                        <div class="px-2 mb-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Subjects</div>
+                        ${subjectsHtml}
+                    </nav>
+                    
+                    <div class="pb-4">
+                        <button onclick="navigate('settings')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white transition-all">
+                            <i data-lucide="settings" width="18"></i> Settings
+                        </button>
+                    </div>
+
+                    ${renderSidebarCountdown(state)}
+                </div>
+
+                <div class="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                    <button onclick="openLogModal()" class="w-full bg-brand-600 hover:bg-brand-700 text-white shadow-lg shadow-brand-500/30 rounded-xl py-3 px-4 flex items-center justify-center gap-2 font-semibold transition-all hover:scale-[1.02] active:scale-[0.98]">
+                        <i data-lucide="plus-circle" width="18"></i> Log Study
+                    </button>
+                </div>
+            `;
+
+            if(sidebar) sidebar.innerHTML = content;
+            if(mobileSidebar) mobileSidebar.innerHTML = content;
+        };
+
+        const renderSidebarCountdown = (state) => {
+            const nextExam = getNextExam();
+            if(!nextExam) return '';
+
+            const daysLeft = Utils.getDaysDiff(new Date(), new Date(nextExam.start));
+            const colorClass = daysLeft <= 3 ? 'text-danger-600 dark:text-danger-400' : 'text-brand-600 dark:text-brand-400';
+            const bgClass = daysLeft <= 3 ? 'bg-danger-50 dark:bg-danger-900/20 border-danger-100 dark:border-danger-900' : 'bg-brand-50 dark:bg-brand-900/20 border-brand-100 dark:border-brand-900';
+
+            return `
+                <div class="mt-4 p-4 rounded-2xl border ${bgClass}">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[10px] font-bold uppercase tracking-wider ${colorClass}">Upcoming Exam</span>
+                        <i data-lucide="calendar-clock" class="w-4 h-4 ${colorClass}"></i>
+                    </div>
+                    <div class="font-bold text-slate-900 dark:text-white leading-tight text-sm">${nextExam.name}</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${Utils.formatDate(nextExam.start)}</div>
+                    <div class="mt-3 flex items-end gap-1">
+                        <span class="text-2xl font-black ${colorClass}">${Math.max(0, daysLeft)}</span>
+                        <span class="text-xs font-medium text-slate-500 pb-1">days left</span>
+                    </div>
+                </div>
+            `;
+        };
+
+        // VIEW: DASHBOARD
+        const renderDashboard = () => {
+            const state = store.getState();
+            const content = document.getElementById('content');
+            
+            const totalDuration = state.logs.reduce((acc, l) => acc + (parseInt(l.duration)||0), 0);
+            const totalSessions = state.logs.length;
+            const weekDuration = getLast7DaysDuration(state.logs);
+            const streak = calculateStreak(state.logs);
+            
+            // Quote Logic
+            const quoteHTML = state.dailyQuote ? `
+                <div class="col-span-1 lg:col-span-3 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-3xl p-6 text-white shadow-lg relative overflow-hidden group">
+                    <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity"><i data-lucide="quote" width="64" height="64"></i></div>
+                    <div class="relative z-10">
+                        <p class="text-lg md:text-xl font-serif italic opacity-90 mb-2">"${state.dailyQuote.content}"</p>
+                        <p class="text-sm font-bold opacity-75">— ${state.dailyQuote.author}</p>
+                    </div>
+                </div>
+            ` : '';
+
+            content.innerHTML = `
+                <div class="animate-fade-in space-y-8">
+                    <!-- Header -->
+                    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+                        <div>
+                            <div class="text-sm font-medium text-brand-600 dark:text-brand-400 mb-1 flex items-center gap-2">
+                                <i data-lucide="sun" width="16"></i> ${Utils.getGreeting()}, ${state.user.name}
+                            </div>
+                            <h1 class="text-3xl font-bold text-slate-900 dark:text-white tracking-tight">Dashboard Overview</h1>
+                        </div>
+                        <div class="flex gap-3">
+                             <div class="flex items-center gap-2 px-4 py-1.5 bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 rounded-full text-sm font-bold shadow-sm">
+                                <i data-lucide="flame" width="16" class="fill-current"></i> ${streak} Day Streak
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Quote Banner -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        ${quoteHTML}
+                    </div>
+
+                    <!-- Stats Row -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        ${renderStatCard('Total Study Time', Utils.formatDuration(totalDuration), 'clock', 'brand')}
+                        ${renderStatCard('Sessions', totalSessions, 'book-open', 'purple')}
+                        ${renderStatCard('Weekly Focus', Utils.formatDuration(weekDuration), 'bar-chart', 'emerald')}
+                        ${renderStatCard('Next Exam', getNextExam() ? Utils.getDaysDiff(new Date(), new Date(getNextExam().start)) + ' Days' : 'None', 'calendar-check', 'danger')}
+                    </div>
+
+                    <!-- Main Grid -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                        <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-sm border border-slate-100 dark:border-slate-800">
+                            <div class="flex items-center justify-between mb-6">
+                                <h3 class="font-bold text-lg text-slate-900 dark:text-white">Activity Trend</h3>
+                                <div class="px-3 py-1 bg-slate-50 dark:bg-slate-800 rounded-lg text-xs font-medium text-slate-500">Last 7 Days</div>
+                            </div>
+                            <div class="h-64 w-full">
+                                ${renderLineChart(getLast7DaysData(state.logs))}
+                            </div>
+                        </div>
+
+                        <!-- Recent Logs Compact -->
+                        <div class="lg:col-span-1 bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-sm border border-slate-100 dark:border-slate-800 flex flex-col">
+                            <h3 class="font-bold text-lg text-slate-900 dark:text-white mb-4">Recent Sessions</h3>
+                            <div class="flex-1 space-y-3 overflow-y-auto pr-2 max-h-[300px] scrollbar-hide">
+                                ${state.logs.slice(0, 5).map(log => {
+                                    const sub = Object.values(SUBJECTS).find(s => s.id === log.subjectId) || SUBJECTS.MATHS;
+                                    return `
+                                        <div class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                                            <div class="p-2 rounded-xl bg-white dark:bg-slate-700 shadow-sm border border-slate-100 dark:border-slate-600 ${sub.text}">
+                                                <i data-lucide="${sub.icon}" width="16"></i>
+                                            </div>
+                                            <div class="flex-1 min-w-0">
+                                                <div class="text-sm font-semibold text-slate-900 dark:text-white truncate">${log.topic}</div>
+                                                <div class="text-xs text-slate-500">${Utils.formatDate(log.date)} • ${log.duration}m</div>
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                                ${state.logs.length === 0 ? '<div class="text-center text-slate-400 py-8 text-sm">No recent activity</div>' : ''}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // Fetch quote if empty
+            if(!state.dailyQuote) fetchQuote();
+        };
+
+        // VIEW: ANALYTICS (Functional)
+        const renderAnalytics = () => {
+             const state = store.getState();
+             const content = document.getElementById('content');
+             
+             // Data Prep for Subject Distribution
+             const subjectData = Object.values(SUBJECTS).map(sub => ({
+                 label: sub.short,
+                 value: state.logs.filter(l => l.subjectId === sub.id).reduce((acc, l) => acc + parseInt(l.duration), 0),
+                 color: sub.color
+             })).filter(d => d.value > 0);
+
+             // Data Prep for Score Trend
+             const testLogs = state.logs
+                 .filter(l => l.category === 'Test/Exam' && l.marks)
+                 .sort((a,b) => new Date(a.date) - new Date(b.date));
+             
+             const scoreData = testLogs.map(l => ({
+                 label: Utils.formatDate(l.date, {month:'short', day:'numeric'}),
+                 value: (parseInt(l.marks) / parseInt(l.totalMarks)) * 100
+             }));
+
+             content.innerHTML = `
+                <div class="animate-fade-in space-y-8">
+                    <h1 class="text-3xl font-bold text-slate-900 dark:text-white">Performance Analytics</h1>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <!-- Subject Distribution Chart -->
+                        <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-sm border border-slate-100 dark:border-slate-800">
+                            <h3 class="font-bold text-lg text-slate-900 dark:text-white mb-6">Time Invested by Subject</h3>
+                            <div class="h-64 flex items-end justify-around gap-2 px-4 pb-2 border-b border-slate-100 dark:border-slate-800">
+                                ${subjectData.length > 0 ? subjectData.map(d => {
+                                    const max = Math.max(...subjectData.map(i => i.value));
+                                    const h = (d.value / max) * 100;
+                                    return `
+                                        <div class="flex flex-col items-center gap-2 group w-full">
+                                            <div class="w-full max-w-[40px] ${d.color} rounded-t-lg transition-all duration-500 relative group-hover:opacity-90" style="height: ${h}%">
+                                                <div class="absolute -top-8 left-1/2 -translate-x-1/2 bg-slate-800 text-white text-[10px] py-1 px-2 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10">
+                                                    ${(d.value/60).toFixed(1)} hrs
+                                                </div>
+                                            </div>
+                                            <span class="text-xs font-semibold text-slate-500">${d.label}</span>
+                                        </div>
+                                    `;
+                                }).join('') : '<div class="w-full h-full flex items-center justify-center text-slate-400">No data available</div>'}
+                            </div>
+                        </div>
+
+                        <!-- Exam Scores Chart -->
+                        <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-sm border border-slate-100 dark:border-slate-800">
+                            <h3 class="font-bold text-lg text-slate-900 dark:text-white mb-6">Test Score Trend (%)</h3>
+                            <div class="h-64 w-full">
+                                ${renderLineChart(scoreData.length > 1 ? scoreData : [{label:'Start', value:0}, {label:'Now', value:0}])}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-brand-600 rounded-3xl p-8 text-white shadow-xl shadow-brand-500/20 flex items-start gap-4">
+                        <div class="p-3 bg-white/10 rounded-2xl backdrop-blur-sm"><i data-lucide="lightbulb" width="24"></i></div>
+                        <div>
+                            <h2 class="text-xl font-bold mb-2">Study Insight</h2>
+                            <p class="opacity-90 max-w-2xl text-sm leading-relaxed">
+                                ${scoreData.length > 0 
+                                    ? `You've taken ${scoreData.length} tests so far. Your latest score was ${Math.round(scoreData[scoreData.length-1].value)}%. Keep tracking to see improvements!` 
+                                    : "Start logging your test results to get personalized insights and performance trends here."}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+             `;
+        };
+
+        // VIEW: ACHIEVEMENTS (Functional)
+        const renderAchievements = () => {
+            const state = store.getState();
+            const content = document.getElementById('content');
+            
+            const earnedBadges = BADGES.map(b => ({
+                ...b,
+                unlocked: b.condition(state.logs)
+            }));
+
+            content.innerHTML = `
+                <div class="animate-fade-in space-y-8">
+                    <div class="flex items-center justify-between">
+                        <h1 class="text-3xl font-bold text-slate-900 dark:text-white">Achievements</h1>
+                        <div class="text-sm font-medium text-slate-500">
+                            ${earnedBadges.filter(b => b.unlocked).length} / ${BADGES.length} Unlocked
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                        ${earnedBadges.map(badge => `
+                            <div class="relative p-6 rounded-3xl border transition-all duration-300 ${badge.unlocked 
+                                ? 'bg-white dark:bg-slate-900 border-brand-200 dark:border-brand-900 shadow-lg shadow-brand-500/10' 
+                                : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 opacity-70 grayscale'}">
+                                
+                                <div class="absolute top-4 right-4">
+                                    ${badge.unlocked 
+                                        ? '<i data-lucide="check-circle-2" class="text-brand-500 fill-brand-50 dark:fill-brand-900/30"></i>' 
+                                        : '<i data-lucide="lock" class="text-slate-300 dark:text-slate-600"></i>'}
+                                </div>
+
+                                <div class="w-14 h-14 rounded-2xl flex items-center justify-center mb-4 text-2xl ${badge.unlocked ? 'bg-gradient-to-br from-brand-400 to-indigo-500 text-white shadow-md' : 'bg-slate-200 dark:bg-slate-800 text-slate-400'}">
+                                    <i data-lucide="${badge.icon}" width="24"></i>
+                                </div>
+                                
+                                <h3 class="font-bold text-slate-900 dark:text-white mb-1">${badge.name}</h3>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">${badge.desc}</p>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        };
+
+        // VIEW: CALENDAR
+        const renderCalendar = () => {
+            const state = store.getState();
+            const content = document.getElementById('content');
+
+            const date = new Date();
+            date.setMonth(date.getMonth() + state.calendar.offset);
+            
+            const year = date.getFullYear();
+            const month = date.getMonth();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const firstDayIndex = new Date(year, month, 1).getDay();
+            const monthName = date.toLocaleString('default', { month: 'long', year: 'numeric' });
+
+            let gridHtml = '';
+            
+            for(let i=0; i<firstDayIndex; i++) {
+                gridHtml += `<div class="bg-slate-50/50 dark:bg-slate-800/20 border-r border-b border-slate-100 dark:border-slate-800 min-h-[100px] md:min-h-[120px]"></div>`;
+            }
+
+            for(let day=1; day<=daysInMonth; day++) {
+                const currentDateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const dayLogs = state.logs.filter(l => l.date === currentDateStr);
+                const isToday = new Date().toDateString() === new Date(year, month, day).toDateString();
+                const activeExam = EXAM_SCHEDULE.find(exam => Utils.isDateInRange(currentDateStr, exam.start, exam.end));
+                
+                let cellClass = "bg-white dark:bg-slate-900";
+                let badge = "";
+
+                if (activeExam) {
+                    cellClass = "bg-red-50 dark:bg-red-900/10";
+                    badge = `<div class="mt-1 text-[10px] font-bold text-red-600 dark:text-red-400 uppercase tracking-tight truncate bg-red-100 dark:bg-red-900/40 px-1 rounded">${activeExam.name}</div>`;
+                } else if (isToday) {
+                    cellClass = "bg-brand-50 dark:bg-brand-900/10";
+                }
+
+                gridHtml += `
+                    <div class="${cellClass} border-r border-b border-slate-100 dark:border-slate-800 p-2 relative min-h-[100px] md:min-h-[120px] group transition-colors hover:bg-slate-50 dark:hover:bg-slate-800">
+                        <div class="flex justify-between items-start">
+                            <span class="text-sm font-semibold ${isToday ? 'bg-brand-600 text-white w-7 h-7 flex items-center justify-center rounded-full shadow-md shadow-brand-500/30' : 'text-slate-700 dark:text-slate-300'}">${day}</span>
+                            ${dayLogs.length > 0 ? `<div class="w-2 h-2 rounded-full bg-brand-500"></div>` : ''}
+                        </div>
+                        ${badge}
+                        <div class="mt-2 space-y-1 overflow-y-auto max-h-[60px] scrollbar-hide">
+                            ${dayLogs.map(log => {
+                                const sub = Object.values(SUBJECTS).find(s => s.id === log.subjectId);
+                                return `
+                                    <div class="text-[10px] px-1.5 py-0.5 rounded flex items-center gap-1 bg-white border border-slate-100 dark:bg-slate-800 dark:border-slate-700 text-slate-600 dark:text-slate-300 truncate shadow-sm">
+                                        <div class="w-1.5 h-1.5 rounded-full ${sub?.color}"></div>
+                                        <span class="truncate">${sub?.short}: ${log.topic}</span>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            content.innerHTML = `
+                <div class="animate-slide-up space-y-6 h-full flex flex-col">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Academic Calendar</h1>
+                        <div class="flex items-center gap-2 bg-white dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <button onclick="store.dispatch({type: 'CALENDAR_NAVIGATE', payload: -1})" class="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg"><i data-lucide="chevron-left" width="20"></i></button>
+                            <span class="font-bold w-40 text-center text-slate-800 dark:text-slate-200 select-none">${monthName}</span>
+                            <button onclick="store.dispatch({type: 'CALENDAR_NAVIGATE', payload: 1})" class="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg"><i data-lucide="chevron-right" width="20"></i></button>
+                        </div>
+                    </div>
+                    <div class="flex gap-4 text-xs">
+                        <div class="flex items-center gap-2"><div class="w-3 h-3 bg-red-100 dark:bg-red-900/30 border border-red-200 dark:border-red-900 rounded"></div> <span class="text-slate-600 dark:text-slate-400">Exam Days</span></div>
+                        <div class="flex items-center gap-2"><div class="w-3 h-3 bg-brand-50 dark:bg-brand-900/20 border border-brand-200 dark:border-brand-900 rounded"></div> <span class="text-slate-600 dark:text-slate-400">Today</span></div>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 rounded-3xl shadow border border-slate-200 dark:border-slate-800 overflow-hidden flex-1 flex flex-col">
+                        <div class="grid grid-cols-7 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900">
+                            ${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<div class="py-3 text-center text-xs font-bold text-slate-500 uppercase tracking-wider">${d}</div>`).join('')}
+                        </div>
+                        <div class="grid grid-cols-7 flex-1 auto-rows-fr">
+                            ${gridHtml}
+                        </div>
+                    </div>
+                </div>
+            `;
+        };
+
+        const renderSettingsView = () => {
+            const state = store.getState();
+            const content = document.getElementById('content');
+            
+            content.innerHTML = `
+                <div class="animate-fade-in max-w-3xl mx-auto space-y-8">
+                    <h1 class="text-3xl font-bold text-slate-900 dark:text-white">Settings</h1>
+
+                    <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-sm border border-slate-100 dark:border-slate-800 space-y-6">
+                        <h3 class="text-lg font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-4">Profile</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div class="space-y-2">
+                                <label class="text-sm font-medium text-slate-700 dark:text-slate-300">Name</label>
+                                <input type="text" value="${state.user.name}" onchange="store.dispatch({type: 'UPDATE_USER', payload: {name: this.value}})" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-brand-500">
+                            </div>
+                            <div class="space-y-2">
+                                <label class="text-sm font-medium text-slate-700 dark:text-slate-300">Standard</label>
+                                <input type="text" value="${state.user.standard}" onchange="store.dispatch({type: 'UPDATE_USER', payload: {standard: this.value}})" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-brand-500">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-sm border border-slate-100 dark:border-slate-800 space-y-6">
+                        <h3 class="text-lg font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-4">Appearance</h3>
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-700 dark:text-slate-300">Theme Preference</span>
+                            <div class="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+                                <button onclick="store.dispatch({type: 'SET_THEME', payload: 'light'})" class="px-4 py-2 rounded-lg text-sm font-medium transition-colors ${state.theme === 'light' ? 'bg-white shadow text-slate-900' : 'text-slate-500'}">Light</button>
+                                <button onclick="store.dispatch({type: 'SET_THEME', payload: 'dark'})" class="px-4 py-2 rounded-lg text-sm font-medium transition-colors ${state.theme === 'dark' ? 'bg-slate-700 shadow text-white' : 'text-slate-400'}">Dark</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-sm border border-slate-100 dark:border-slate-800 space-y-6">
+                        <h3 class="text-lg font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-4">Data Management</h3>
+                        <div class="flex flex-col md:flex-row gap-4">
+                            <button onclick="exportData()" class="flex-1 px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-medium hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors flex items-center justify-center gap-2">
+                                <i data-lucide="download" width="18"></i> Export Data
+                            </button>
+                            <label class="flex-1 cursor-pointer px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-medium hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors flex items-center justify-center gap-2">
+                                <i data-lucide="upload" width="18"></i> Import Data
+                                <input type="file" class="hidden" accept=".json" onchange="importData(this)">
+                            </label>
+                        </div>
+                        <button onclick="if(confirm('Are you sure? This cannot be undone.')) store.dispatch({type: 'RESET_DATA'})" class="w-full px-4 py-3 bg-red-50 text-red-600 dark:bg-red-900/20 dark:text-red-400 rounded-xl font-medium hover:bg-red-100 dark:hover:bg-red-900/30 transition-colors flex items-center justify-center gap-2">
+                            <i data-lucide="trash-2" width="18"></i> Reset All Data
+                        </button>
+                    </div>
+                </div>
+            `;
+        };
+
+        const renderSubjectDetail = () => {
+            const state = store.getState();
+            const subId = state.selectedSubject;
+            const subject = Object.values(SUBJECTS).find(s => s.id === subId);
+            const content = document.getElementById('content');
+
+            if (!subject) return;
+
+            const logs = state.logs.filter(l => l.subjectId === subId);
+            const totalMinutes = logs.reduce((acc, l) => acc + parseInt(l.duration), 0);
+            const testLogs = logs.filter(l => l.category === 'Test/Exam' && l.marks);
+            const avgScore = testLogs.length > 0 
+                ? (testLogs.reduce((acc, l) => acc + (parseInt(l.marks)/parseInt(l.totalMarks)*100), 0) / testLogs.length).toFixed(1)
+                : 0;
+
+            content.innerHTML = `
+                <div class="animate-fade-in space-y-6">
+                    <!-- Header -->
+                    <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-sm border border-slate-100 dark:border-slate-800 flex flex-col md:flex-row items-start md:items-center gap-6">
+                        <div class="p-4 rounded-2xl ${subject.color} text-white shadow-lg shadow-${subject.color}/30">
+                            <i data-lucide="${subject.icon}" width="40" height="40"></i>
+                        </div>
+                        <div class="flex-1">
+                            <h1 class="text-3xl font-bold text-slate-900 dark:text-white">${subject.name}</h1>
+                            <div class="flex gap-2 mt-2">
+                                <span class="px-2.5 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">${logs.length} Sessions</span>
+                            </div>
+                        </div>
+                        <button onclick="openLogModal('${subId}')" class="bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-6 py-3 rounded-xl font-bold shadow-md transition-all flex items-center gap-2 hover:scale-[1.02]">
+                            <i data-lucide="plus" width="18"></i> Add Entry
+                        </button>
+                    </div>
+
+                    <!-- Cards -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-100 dark:border-slate-800 flex flex-col items-center justify-center">
+                            <span class="text-slate-500 text-xs font-bold uppercase tracking-wider">Total Hours</span>
+                            <span class="text-4xl font-black text-slate-900 dark:text-white mt-2 font-mono">${(totalMinutes/60).toFixed(1)}</span>
+                        </div>
+                        <div class="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-100 dark:border-slate-800 flex flex-col items-center justify-center">
+                            <span class="text-slate-500 text-xs font-bold uppercase tracking-wider">Avg Score</span>
+                            <span class="text-4xl font-black ${avgScore >= 80 ? 'text-emerald-500' : 'text-brand-500'} mt-2 font-mono">${avgScore}%</span>
+                            <span class="text-xs text-slate-400 mt-1">${testLogs.length} Tests</span>
+                        </div>
+                         <div class="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-100 dark:border-slate-800 flex flex-col items-center justify-center">
+                            <span class="text-slate-500 text-xs font-bold uppercase tracking-wider">Streak</span>
+                            <span class="text-4xl font-black text-orange-500 mt-2 font-mono">${calculateSubjectStreak(logs, subId)}</span>
+                            <span class="text-xs text-slate-400 mt-1">Days</span>
+                        </div>
+                    </div>
+
+                    <!-- History -->
+                    <div class="bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-800 p-6">
+                        <h3 class="font-bold text-lg text-slate-900 dark:text-white mb-4">History</h3>
+                        <div class="space-y-3">
+                            ${logs.length > 0 ? logs.map(log => `
+                                <div class="flex items-center p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors group border border-transparent hover:border-slate-200 dark:hover:border-slate-700">
+                                    <div class="p-2.5 rounded-xl bg-white dark:bg-slate-700 text-slate-500 shadow-sm mr-4 border border-slate-100 dark:border-slate-600">
+                                        <i data-lucide="${log.category === 'Test/Exam' ? 'trophy' : 'book-open'}" width="20"></i>
+                                    </div>
+                                    <div class="flex-1">
+                                        <h4 class="font-semibold text-slate-900 dark:text-white">${log.topic}</h4>
+                                        <div class="flex items-center gap-2 text-sm text-slate-500 mt-0.5">
+                                            <span>${Utils.formatDate(log.date)}</span>
+                                            <span class="w-1 h-1 rounded-full bg-slate-300"></span>
+                                            <span>${log.category}</span>
+                                        </div>
+                                    </div>
+                                    <div class="text-right flex items-center gap-4">
+                                        <div>
+                                            <div class="font-mono font-bold text-slate-700 dark:text-slate-300">${log.duration}m</div>
+                                            ${log.marks ? `<div class="text-xs font-bold text-emerald-600 bg-emerald-100 dark:bg-emerald-900/30 px-1.5 py-0.5 rounded mt-1">${log.marks}/${log.totalMarks}</div>` : ''}
+                                        </div>
+                                        <button onclick="store.dispatch({type: 'DELETE_LOG', payload: '${log.id}'})" class="p-2 text-slate-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg">
+                                            <i data-lucide="trash-2" width="16"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            `).join('') : '<div class="text-center py-12 text-slate-400">No logs yet.</div>'}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        const renderLogModal = (preselectedSubjectId = null) => {
+            const today = new Date().toISOString().split('T')[0];
+            const defaultSub = preselectedSubjectId || 'maths';
+            
+            return `
+                <div class="flex-none p-5 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-900">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-900 dark:text-white">Log Session</h2>
+                    </div>
+                    <button onclick="closeModal()" class="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"><i data-lucide="x" width="20"></i></button>
+                </div>
+                <form onsubmit="handleLogSubmit(event)" class="flex-1 overflow-y-auto p-6 space-y-5 bg-white dark:bg-slate-900">
+                    <div class="grid grid-cols-2 gap-5">
+                        <div class="space-y-1.5">
+                            <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">Subject</label>
+                            <div class="relative">
+                                <select name="subjectId" class="w-full appearance-none p-3 pl-10 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-brand-500 outline-none text-slate-900 dark:text-white font-medium">
+                                    ${Object.values(SUBJECTS).map(s => `<option value="${s.id}" ${s.id === defaultSub ? 'selected' : ''}>${s.name}</option>`).join('')}
+                                </select>
+                                <i data-lucide="book" class="absolute left-3 top-3.5 text-slate-400" width="18"></i>
+                            </div>
+                        </div>
+                        <div class="space-y-1.5">
+                            <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">Date</label>
+                            <input type="date" name="date" value="${today}" required class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-brand-500 outline-none text-slate-900 dark:text-white font-medium">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-5">
+                        <div class="space-y-1.5">
+                            <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">Category</label>
+                            <select name="category" onchange="toggleMarksField(this.value)" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-brand-500 outline-none text-slate-900 dark:text-white">
+                                ${CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div class="space-y-1.5">
+                            <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">Duration (Min)</label>
+                            <div class="relative">
+                                <input type="number" name="duration" value="60" min="0" class="w-full p-3 pl-10 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-brand-500 outline-none text-slate-900 dark:text-white font-mono">
+                                <i data-lucide="clock" class="absolute left-3 top-3.5 text-slate-400" width="18"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">Topic / Chapter</label>
+                        <input type="text" name="topic" required placeholder="e.g. Algebra Ch 4" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-brand-500 outline-none text-slate-900 dark:text-white">
+                    </div>
+
+                    <div id="marks-container" class="hidden p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700 animate-fade-in">
+                        <div class="flex items-center gap-2 mb-3 text-brand-600 font-bold text-sm">
+                            <i data-lucide="graduation-cap" width="16"></i> Test Results
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs text-slate-500 mb-1">Obtained</label>
+                                <input type="number" name="marks" class="w-full p-2 rounded-lg border dark:bg-slate-900 dark:border-slate-600">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-500 mb-1">Total</label>
+                                <input type="number" name="totalMarks" value="100" class="w-full p-2 rounded-lg border dark:bg-slate-900 dark:border-slate-600">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">Notes</label>
+                        <textarea name="notes" rows="3" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-brand-500 outline-none text-slate-900 dark:text-white resize-none"></textarea>
+                    </div>
+
+                    <div class="pt-2">
+                        <button type="submit" class="w-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold py-3.5 rounded-xl shadow-lg hover:scale-[1.01] transition-transform">Save Session</button>
+                    </div>
+                </form>
+            `;
+        }
+
+        /**
+         * ------------------------------------------------------------------
+         * LOGIC & HELPERS
+         * ------------------------------------------------------------------
+         */
+
+        function navigate(view, subjectId = null) {
+            store.dispatch({ type: 'SET_VIEW', payload: { view, subjectId } });
+            document.getElementById('mobile-sidebar').classList.add('-translate-x-full');
+            document.getElementById('mobile-sidebar-overlay').classList.add('hidden');
+        }
+
+        // Logic: Streak Calculation
+        function calculateStreak(logs) {
+            if(!logs || logs.length === 0) return 0;
+            const uniqueDates = [...new Set(logs.map(l => l.date))].sort((a,b) => new Date(b) - new Date(a));
+            const today = new Date().toISOString().split('T')[0];
+            const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+            
+            // Streak broken if not studied today or yesterday
+            if (uniqueDates[0] !== today && uniqueDates[0] !== yesterday) return 0;
+
+            let streak = 0;
+            let currentCheck = new Date(uniqueDates[0]);
+            
+            for (let i = 0; i < uniqueDates.length; i++) {
+                const d = new Date(uniqueDates[i]);
+                if (i === 0) {
+                    streak++;
+                    continue;
+                }
+                const expectedPrev = new Date(currentCheck);
+                expectedPrev.setDate(expectedPrev.getDate() - 1);
+                
+                if (d.toISOString().split('T')[0] === expectedPrev.toISOString().split('T')[0]) {
+                    streak++;
+                    currentCheck = d;
+                } else {
+                    break;
+                }
+            }
+            return streak;
+        }
+
+        function calculateSubjectStreak(logs, subId) {
+            const subjectLogs = logs.filter(l => l.subjectId === subId);
+            return calculateStreak(subjectLogs);
+        }
+
+        function getNextExam() {
+            const today = new Date().toISOString().split('T')[0];
+            const upcoming = EXAM_SCHEDULE
+                .filter(e => e.start >= today)
+                .sort((a,b) => new Date(a.start) - new Date(b.start));
+            return upcoming[0] || null;
+        }
+
+        function getLast7DaysDuration(logs) {
+            return logs.slice(0, 20).reduce((acc, l) => {
+                const diff = (new Date() - new Date(l.date)) / (1000 * 60 * 60 * 24);
+                return diff <= 7 ? acc + parseInt(l.duration) : acc;
+            }, 0);
+        }
+
+        function getLast7DaysData(logs) {
+            return [...Array(7)].map((_, i) => {
+                const d = new Date();
+                d.setDate(d.getDate() - (6 - i));
+                const dateStr = d.toISOString().split('T')[0];
+                const dayLogs = logs.filter(l => l.date === dateStr);
+                const hours = dayLogs.reduce((acc, l) => acc + (parseInt(l.duration)/60), 0);
+                return { 
+                    label: d.toLocaleDateString('en-US', { weekday: 'short' }), 
+                    value: hours 
+                };
+            });
+        }
+
+        // Helpers
+        function renderStatCard(title, value, icon, color) {
+             const colors = {
+                brand: 'bg-brand-50 text-brand-600 dark:bg-brand-900/20 dark:text-brand-400',
+                emerald: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400',
+                purple: 'bg-purple-50 text-purple-600 dark:bg-purple-900/20 dark:text-purple-400',
+                orange: 'bg-orange-50 text-orange-600 dark:bg-orange-900/20 dark:text-orange-400',
+                danger: 'bg-red-50 text-red-600 dark:bg-red-900/20 dark:text-red-400'
+            };
+
+            return `
+                <div class="bg-white dark:bg-slate-900 p-5 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-800 flex flex-col justify-between hover:scale-[1.02] transition-transform">
+                    <div class="flex justify-between items-start mb-2">
+                        <div class="p-3 rounded-2xl ${colors[color]}">
+                            <i data-lucide="${icon}" width="20" height="20"></i>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">${value}</div>
+                        <div class="text-xs font-bold text-slate-400 uppercase tracking-wide mt-1">${title}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderLineChart(data) {
+             const maxVal = Math.max(...data.map(d => d.value)) || 5; 
+             const points = data.map((d, i) => {
+                const x = (i / (data.length - 1)) * 100;
+                const y = 100 - ((d.value / maxVal) * 100);
+                return `${x},${y}`;
+             }).join(' ');
+
+             return `
+                <div class="w-full h-full relative group">
+                    <svg viewBox="0 0 100 100" class="w-full h-full overflow-visible" preserveAspectRatio="none">
+                        <!-- Grid -->
+                        <line x1="0" y1="0" x2="100" y2="0" stroke="currentColor" class="text-slate-100 dark:text-slate-800" stroke-width="1" />
+                        <line x1="0" y1="50" x2="100" y2="50" stroke="currentColor" class="text-slate-100 dark:text-slate-800" stroke-width="1" />
+                        <line x1="0" y1="100" x2="100" y2="100" stroke="currentColor" class="text-slate-100 dark:text-slate-800" stroke-width="1" />
+                        
+                        <!-- Area Gradient -->
+                        <defs>
+                            <linearGradient id="chartGradient" x1="0" x2="0" y1="0" y2="1">
+                                <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.2" />
+                                <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0" />
+                            </linearGradient>
+                        </defs>
+                        <polygon points="0,100 ${points} 100,100" fill="url(#chartGradient)" />
+                        
+                        <!-- Line -->
+                        <polyline fill="none" stroke="#0ea5e9" stroke-width="3" points="${points}" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round" />
+                        
+                        <!-- Dots -->
+                        ${data.map((d, i) => {
+                            const x = (i / (data.length - 1)) * 100;
+                            const y = 100 - ((d.value / maxVal) * 100);
+                            return `<circle cx="${x}" cy="${y}" r="3" class="fill-white dark:fill-slate-900 stroke-brand-500 stroke-2" />`;
+                        }).join('')}
+                    </svg>
+                    <div class="flex justify-between mt-3 text-xs font-semibold text-slate-400">
+                        ${data.map(d => `<span>${d.label}</span>`).join('')}
+                    </div>
+                </div>
+             `;
+        }
+
+        // Quote Logic
+        async function fetchQuote() {
+            try {
+                const res = await fetch('https://api.quotable.io/random?tags=education|success|wisdom');
+                const data = await res.json();
+                store.dispatch({ type: 'SET_QUOTE', payload: { content: data.content, author: data.author } });
+            } catch (err) {
+                // Fallback
+                store.dispatch({ type: 'SET_QUOTE', payload: { content: "Success is the sum of small efforts, repeated day in and day out.", author: "Robert Collier" } });
+            }
+        }
+
+        // Clock Logic
+        function startClock() {
+            const updateTime = () => {
+                const now = new Date();
+                const timeEl = document.getElementById('sidebar-clock');
+                const dateEl = document.getElementById('sidebar-date');
+                if(timeEl) timeEl.innerText = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                if(dateEl) dateEl.innerText = now.toLocaleDateString([], {weekday: 'short', month: 'short', day: 'numeric'});
+            };
+            updateTime();
+            setInterval(updateTime, 1000);
+        }
+
+        // Modals
+        function openLogModal(subjectId = null) {
+            const overlay = document.getElementById('modal-overlay');
+            const content = document.getElementById('modal-content');
+            content.innerHTML = renderLogModal(subjectId);
+            overlay.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeModal() {
+            document.getElementById('modal-overlay').classList.add('hidden');
+        }
+
+        function toggleMarksField(category) {
+            const el = document.getElementById('marks-container');
+            if (category === 'Test/Exam') {
+                el.classList.remove('hidden');
+            } else {
+                el.classList.add('hidden');
+            }
+        }
+
+        function handleLogSubmit(e) {
+            e.preventDefault();
+            const fd = new FormData(e.target);
+            const data = Object.fromEntries(fd.entries());
+            data.id = Utils.generateId();
+            data.createdAt = new Date().toISOString();
+            
+            store.dispatch({ type: 'ADD_LOG', payload: data });
+            closeModal();
+            showToast('Session logged successfully!');
+        }
+
+        function exportData() {
+            const state = store.getState();
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state));
+            const a = document.createElement('a');
+            a.href = dataStr;
+            a.download = "edu_track_backup.json";
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+        }
+
+        function importData(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const json = JSON.parse(e.target.result);
+                    store.dispatch({ type: 'IMPORT_DATA', payload: json });
+                    showToast("Data imported successfully!", "success");
+                } catch (err) {
+                    showToast("Invalid file format.", "danger");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function toggleMobileSidebar() {
+            const sidebar = document.getElementById('mobile-sidebar');
+            const overlay = document.getElementById('mobile-sidebar-overlay');
+            if (sidebar.classList.contains('-translate-x-full')) {
+                sidebar.classList.remove('-translate-x-full');
+                overlay.classList.remove('hidden');
+            } else {
+                sidebar.classList.add('-translate-x-full');
+                overlay.classList.add('hidden');
+            }
+        }
+
+        function showToast(message, type = 'default') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            el.className = `bg-slate-900 text-white px-5 py-3 rounded-xl shadow-xl flex items-center gap-3 animate-slide-up min-w-[320px]`;
+            el.innerHTML = `
+                <i data-lucide="${type === 'danger' ? 'alert-circle' : 'check-circle'}" class="${type === 'danger' ? 'text-red-400' : 'text-emerald-400'}" width="20"></i>
+                <span class="font-medium text-sm">${message}</span>
+            `;
+            container.appendChild(el);
+            lucide.createIcons();
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(10px)';
+                setTimeout(() => el.remove(), 300);
+            }, 3000);
+        }
+
+        function init() {
+            store.subscribe((state) => {
+                renderSidebar();
+                if (state.view === 'dashboard') renderDashboard();
+                else if (state.view === 'calendar') renderCalendar();
+                else if (state.view === 'subject') renderSubjectDetail();
+                else if (state.view === 'analytics') renderAnalytics();
+                else if (state.view === 'settings') renderSettingsView();
+                else if (state.view === 'achievements') renderAchievements();
+
+                if (state.theme === 'dark') document.documentElement.classList.add('dark');
+                else document.documentElement.classList.remove('dark');
+                
+                lucide.createIcons();
+            });
+
+            const initialState = store.getState();
+            if (initialState.theme === 'dark') document.documentElement.classList.add('dark');
+            
+            renderSidebar();
+            renderDashboard();
+            startClock();
+            lucide.createIcons();
+        }
+
+        init();
+
+    </script>
+</body>
+</html>
